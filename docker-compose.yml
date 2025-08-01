@@ -1,0 +1,57 @@
+services:
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: rinha-nginx
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - rinhadebackend
+    ports:
+      - "9999:9999"
+    networks:
+      - rinhadebackend
+      - payment-processor
+    deploy:
+      resources:
+        limits:
+          cpus: "0.15"
+          memory: "15MB"
+  rinhadebackend:
+    build: .
+    image: gabrieldnb7/rinhadebackend
+    deploy:
+      replicas: 2
+      resources: 
+        limits:
+          cpus: "0.55"
+          memory: "120MB"
+    volumes:
+      - .:/app
+    environment:
+      - APP_PORT=8080
+      - REDIS_URL=redis:6379
+    networks:
+      - rinhadebackend
+      - payment-processor
+  redis:
+    image: redis:7.2-alpine
+    container_name: rinha-redis
+    command: redis-server --save "" --appendonly no --maxclients 20000
+    networks:
+      - rinhadebackend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: "275MB"
+
+networks:
+  rinhadebackend: # Nome da nossa rede principal
+    driver: bridge
+  payment-processor:
+    external: true
